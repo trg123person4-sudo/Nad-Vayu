@@ -1,0 +1,26 @@
+{
+  "name": "Nad-Vayu: Acoustic Respiratory Screening",
+  "short_name": "Nad-Vayu",
+  "description": "Low-cost offline acoustic respiratory screening and triage system using a DIY electret stethoscope.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b2530",
+  "theme_color": "#0b2530",
+  "categories": ["education", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
