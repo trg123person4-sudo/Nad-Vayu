@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d9488" />
+  <meta name="description" content="Offline acoustic respiratory airflow screening and triage instrument." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Prana-Dhvani | Acoustic Airflow Triage</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192x192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512x512.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Clinical Instrument Header -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
+              <path d="M4 16h4l3-8 4 16 4-12 3 4h6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <h1>NAD-VAYU</h1>
+            <p id="headerSubtitle" class="subtitle">Acoustic Respiratory Screening &amp; Triage</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <select id="languageSelect" class="lang-select" aria-label="Select Language"></select>
+          <button id="installAppBtn" class="pill-btn hidden" type="button" title="Install Offline App">
+            + Install
+          </button>
+        </div>
+      </div>
+
+      <div class="status-strip">
+        <span id="modelModeBadge" class="status-pill pill-calibration">
+          <span class="dot"></span>
+          <span id="modelModeText">Calibration / Heuristic Mode</span>
+        </span>
+        <span id="offlineBadge" class="status-pill pill-offline">
+          <span class="dot"></span>
+          <span id="offlineText">Checking Offline...</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Secure Context / Mic Notice (shown only when mic requires HTTPS/localhost) -->
+      <div id="contextBanner" class="notice-banner hidden" role="status">
+        <strong>Microphone Notice:</strong> Live microphone capture requires <code>localhost</code> (e.g., Android Termux) or <code>HTTPS</code>. You can still test all DSP &amp; spectrogram features using <strong>Load Sample / Demo Audio</strong> below.
+      </div>
+
+      <!-- 1. Guided 5-Second Capture Card -->
+      <section class="card capture-card" aria-label="Acoustic Capture">
+        <div class="card-head">
+          <h2 id="captureTitle">1. Stethoscope Capture</h2>
+          <span class="tag-pill">100–2000 Hz • 16 kHz</span>
+        </div>
+
+        <p id="guidanceText" class="guidance-text">
+          Hold DIY electret stethoscope gently against chest wall. Stay still for a 10-second breathing scan (2–4 breath cycles).
+        </p>
+
+        <div class="duration-row" role="group" aria-label="Capture Duration">
+          <span id="durationLabel" class="duration-label">Scan Duration:</span>
+          <div class="duration-pills">
+            <button type="button" class="dur-pill" data-duration="5">5s</button>
+            <button type="button" class="dur-pill active" data-duration="10">10s</button>
+            <button type="button" class="dur-pill" data-duration="15">15s</button>
+          </div>
+        </div>
+
+        <div class="dial-container">
+          <div class="circular-timer" id="circularTimer">
+            <svg class="progress-ring" viewBox="0 0 160 160" width="160" height="160" aria-hidden="true">
+              <circle class="ring-bg" cx="80" cy="80" r="68" />
+              <circle class="ring-fill" id="ringFill" cx="80" cy="80" r="68" />
+            </svg>
+            <button id="recordBtn" class="record-core-btn" type="button" aria-label="Start acoustic scan">
+              <span id="recordTimerText" class="timer-readout">10.0s</span>
+              <span id="recordBtnLabel" class="btn-sublabel">TAP TO SCAN</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="capture-actions">
+          <button id="openDemoModalBtn" class="btn btn-secondary" type="button">
+            Load Sample / Demo Audio (.wav)
+          </button>
+          <button id="playbackBtn" class="btn btn-outline" type="button" disabled>
+            Play Cleaned Audio
+          </button>
+        </div>
+
+        <input id="wavFileInput" type="file" accept=".wav,audio/wav,audio/*" class="hidden" />
+      </section>
+
+      <!-- 2. Live Time-Domain Oscilloscope Card -->
+      <section class="card" aria-label="Live Time-Domain Oscilloscope">
+        <div class="card-head">
+          <h2 id="oscTitle">2. Time-Domain Oscilloscope</h2>
+          <span id="signalQualityBadge" class="quality-pill">Standby</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="oscilloscopeCanvas" width="640" height="170"></canvas>
+        </div>
+        <div class="canvas-caption">
+          <span>Real-time Biquad Bandpass (100–2000 Hz)</span>
+          <span id="sourceInfoText">Ready for 10.0s capture</span>
+        </div>
+      </section>
+
+      <!-- 3. Log-Mel Spectrogram Heatmap Card -->
+      <section class="card" aria-label="Log-Mel Spectrogram Heatmap">
+        <div class="card-head">
+          <h2 id="specTitle">3. Log-Mel Spectrogram (64 Bands)</h2>
+          <span id="specWindowPill" class="tag-pill">4.0s Analysis Window</span>
+        </div>
+        <div class="canvas-wrap spec-wrap">
+          <canvas id="spectrogramCanvas" width="640" height="260"></canvas>
+        </div>
+        <div class="canvas-caption">
+          <span>Inferno Energy Map (100 Hz – 2000 Hz)</span>
+          <span>FFT 512 • Hop 256</span>
+        </div>
+      </section>
+
+      <!-- 4. Acoustic Screening & Triage Card -->
+      <section id="resultCard" class="card result-card hidden" aria-live="polite" aria-label="Screening and Triage Result">
+        <div class="card-head">
+          <h2 id="resultTitle">4. Acoustic Airflow Pattern</h2>
+          <span id="resultModePill" class="tag-pill">Calibration / Heuristic</span>
+        </div>
+
+        <div id="patternBanner" class="pattern-banner pattern-normal">
+          <div class="pattern-label-row">
+            <span id="observedEyebrow" class="pattern-eyebrow">Observed Acoustic Signature</span>
+          </div>
+          <h3 id="predictedClassTitle">Normal Vesicular Airflow</h3>
+          <p id="predictedClassSub" class="pattern-sub">Low turbulence, baseline breathing</p>
+        </div>
+
+        <!-- Airflow Turbulence Index -->
+        <div class="turbulence-block">
+          <div class="turbulence-header">
+            <span id="turbulenceLabel" class="metric-title">Airflow Turbulence Index</span>
+            <span id="turbulenceValue" class="turbulence-score">0%</span>
+          </div>
+          <div class="turbulence-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="turbulenceBarWrap">
+            <div id="turbulenceBar" class="turbulence-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- 3-Class Confidence Breakdown -->
+        <div class="breakdown-block">
+          <h4 id="breakdownTitle" class="section-mini-title">Acoustic Class Confidence Breakdown</h4>
+
+          <div class="prob-row">
+            <div class="prob-meta">
+              <span id="probNormalLabel">Normal Vesicular Airflow</span>
+              <span id="probNormalVal">0%</span>
+            </div>
+            <div class="prob-track"><div id="probNormalBar" class="prob-fill fill-normal"></div></div>
+          </div>
+
+          <div class="prob-row">
+            <div class="prob-meta">
+              <span id="probWheezeLabel">Continuous Musical Turbulence (Wheeze)</span>
+              <span id="probWheezeVal">0%</span>
+            </div>
+            <div class="prob-track"><div id="probWheezeBar" class="prob-fill fill-wheeze"></div></div>
+          </div>
+
+          <div class="prob-row">
+            <div class="prob-meta">
+              <span id="probCrackleLabel">Discontinuous Explosive Turbulence (Crackle)</span>
+              <span id="probCrackleVal">0%</span>
+            </div>
+            <div class="prob-track"><div id="probCrackleBar" class="prob-fill fill-crackle"></div></div>
+          </div>
+        </div>
+
+        <!-- Explainable Acoustics: Physics Band Breakdown -->
+        <div id="explainableAcousticsPanel" class="explainable-panel">
+          <div class="explainable-head">
+            <h4 class="section-mini-title">Explainable Acoustics: Physics Band Breakdown</h4>
+            <span id="bandLiveBadge" class="tag-pill">Locked</span>
+          </div>
+
+          <div class="band-row">
+            <div class="band-meta">
+              <span class="band-name"><span class="band-dot dot-vesicular"></span>100–300 Hz | Vesicular Band (Normal Airflow)</span>
+              <strong id="bandVesicularVal">0%</strong>
+            </div>
+            <div class="prob-track"><div id="bandVesicularBar" class="prob-fill fill-band-vesicular"></div></div>
+          </div>
+
+          <div class="band-row">
+            <div class="band-meta">
+              <span class="band-name"><span class="band-dot dot-harmonic"></span>400–1000 Hz | Harmonic Band (Wheeze Physics)</span>
+              <strong id="bandHarmonicVal">0%</strong>
+            </div>
+            <div class="prob-track"><div id="bandHarmonicBar" class="prob-fill fill-band-harmonic"></div></div>
+          </div>
+
+          <div class="band-row">
+            <div class="band-meta">
+              <span class="band-name"><span class="band-dot dot-impulse"></span>1000–2000 Hz | Impulse Band (Crackle Physics)</span>
+              <strong id="bandImpulseVal">0%</strong>
+            </div>
+            <div class="prob-track"><div id="bandImpulseBar" class="prob-fill fill-band-impulse"></div></div>
+          </div>
+
+          <div class="physics-insight-box">
+            <strong class="insight-label">Acoustic Physics Explanation</strong>
+            <p id="bandInsightText">Spectral energy distribution will appear here after capture or demo load.</p>
+          </div>
+        </div>
+
+        <!-- Objective Spectral Telemetry -->
+        <div class="telemetry-grid">
+          <div class="tele-item">
+            <span id="teleCentroidLabel" class="tele-label">Centroid</span>
+            <strong id="teleCentroid">-- Hz</strong>
+          </div>
+          <div class="tele-item">
+            <span id="telePeakLabel" class="tele-label">Peak Freq</span>
+            <strong id="telePeak">-- Hz</strong>
+          </div>
+          <div class="tele-item">
+            <span id="teleTonalLabel" class="tele-label">Tonal Prom.</span>
+            <strong id="teleTonal">-- dB</strong>
+          </div>
+          <div class="tele-item">
+            <span id="teleBurstsLabel" class="tele-label">HF Bursts</span>
+            <strong id="teleBursts">--</strong>
+          </div>
+        </div>
+
+        <!-- Calm Actionable Triage Advisory -->
+        <div id="advisoryBox" class="advisory-box advisory-baseline">
+          <strong id="advisoryTitle" class="advisory-title">Triage Advisory</strong>
+          <p id="advisoryText">
+            Baseline vesicular airflow pattern observed. Acoustic turbulence remains within normal reference bounds.
+          </p>
+        </div>
+
+        <!-- Bilingual / Regional Voice Readout & Export -->
+        <div class="result-actions">
+          <div class="voice-row">
+            <button id="speakEnBtn" class="btn btn-secondary" type="button">
+              Speak (English)
+            </button>
+            <button id="speakHiBtn" class="btn btn-secondary" type="button">
+              सुनें (हिन्दी)
+            </button>
+          </div>
+
+          <!-- Collapsible Optional Patient / Screening Metadata -->
+          <details class="metadata-drawer">
+            <summary class="metadata-summary">
+              Patient / Screening Metadata (Optional)
+            </summary>
+            <div class="metadata-fields">
+              <label class="meta-field">
+                <span>Screening ID / Initials</span>
+                <input id="metaScreeningId" type="text" value="NV-DEMO-01" maxlength="32" />
+              </label>
+              <label class="meta-field">
+                <span>Age / Gender</span>
+                <input id="metaAgeGender" type="text" placeholder="e.g., 42 / M" maxlength="20" />
+              </label>
+              <label class="meta-field meta-field-full">
+                <span>Auscultation Zone</span>
+                <select id="metaZone">
+                  <option value="Single-Point Quick Scan" selected>Single-Point Quick Scan</option>
+                  <option value="Right Upper Lobe">Right Upper Lobe</option>
+                  <option value="Left Upper Lobe">Left Upper Lobe</option>
+                  <option value="Right Lower Base">Right Lower Base</option>
+                  <option value="Left Lower Base">Left Lower Base</option>
+                </select>
+              </label>
+            </div>
+          </details>
+
+          <!-- One-Tap Doctor Referral Packet Actions -->
+          <div class="referral-action-bar">
+            <button id="generateReferralBtn" class="btn btn-referral" type="button">
+              Generate Doctor Referral Card (PNG)
+            </button>
+            <button id="sharePacketBtn" class="btn btn-share" type="button">
+              Share Audio &amp; Report
+            </button>
+          </div>
+          <p id="referralPacketStatus" class="referral-status hidden" role="status"></p>
+
+          <button id="downloadBundleBtn" class="btn btn-primary" type="button">
+            Download WAV + Report
+          </button>
+        </div>
+
+        <!-- Nearest Lung / Respiratory Specialist Locator -->
+        <div id="specialistSection" class="specialist-section">
+          <div class="specialist-head">
+            <h4 id="specialistTitle" class="section-mini-title">Nearest Lung &amp; Respiratory Care</h4>
+          </div>
+
+          <button id="findSpecialistsBtn" class="btn btn-locator" type="button">
+            Find Nearest Lung / Chest Specialist
+          </button>
+
+          <div class="city-search-row">
+            <input
+              id="locationQueryInput"
+              type="text"
+              class="city-input"
+              placeholder="Or enter City / PIN code (e.g. Delhi, 110001)"
+              autocomplete="postal-code"
+            />
+            <button id="searchCityBtn" class="btn btn-outline city-btn" type="button">Search</button>
+          </div>
+
+          <div id="specialistResults" class="specialist-results hidden">
+            <p id="specialistStatus" class="specialist-status"></p>
+            <div id="specialistMapLinks" class="specialist-map-links"></div>
+            <div id="specialistList" class="specialist-list"></div>
+          </div>
+
+          <p id="helplineNote" class="helpline-note">
+            India Health Helpline: 104 (Routine Advice) • 108 / 112 (Urgent)
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p id="footerDisclaimer">
+        <strong>Nad-Vayu</strong> • NCERT Science Exhibition Prototype • Objective Acoustic Screening Only (Zero Medical Diagnosis).
+      </p>
+    </footer>
+  </div>
+
+  <!-- Sample / Demo Audio Bottom Sheet Modal -->
+  <div id="demoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="demoModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="demoModalTitle">Load Sample / Demo Audio (.wav)</h3>
+        <button id="closeDemoModalBtn" class="icon-close-btn" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <p class="modal-desc">
+        Choose a local <code>.wav</code> file from your device or run a built-in calibrated acoustic sample for offline exhibition demos:
+      </p>
+
+      <div class="demo-list">
+        <button id="pickLocalWavBtn" class="demo-option demo-upload" type="button">
+          <span class="demo-title">Browse Local Device File (.wav)</span>
+          <span class="demo-sub">Load stethoscope recording or ICBHI test file</span>
+        </button>
+
+        <button class="demo-option" data-sample="./samples/demo_normal.wav" data-label="Demo: Normal Vesicular" type="button">
+          <span class="demo-title">Built-in Sample 1: Normal Vesicular Airflow</span>
+          <span class="demo-sub">Low turbulence baseline breathing (100–450 Hz)</span>
+        </button>
+
+        <button class="demo-option" data-sample="./samples/demo_wheeze.wav" data-label="Demo: Musical Turbulence (Wheeze)" type="button">
+          <span class="demo-title">Built-in Sample 2: Musical Turbulence (Wheeze)</span>
+          <span class="demo-sub">Sustained harmonic oscillation (390–930 Hz)</span>
+        </button>
+
+        <button class="demo-option" data-sample="./samples/demo_crackle.wav" data-label="Demo: Explosive Turbulence (Crackle)" type="button">
+          <span class="demo-title">Built-in Sample 3: Explosive Turbulence (Crackle)</span>
+          <span class="demo-sub">Discontinuous damped transient bursts (650–1550 Hz)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load TensorFlow.js: try local vendor copy first for air-gapped use, else CDN -->
+  <script>
+    window.__tfLoadPromise = new Promise((resolve) => {
+      const loadScript = (src, onFail) => {
+        const s = document.createElement("script");
+        s.src = src;
+        s.async = true;
+        s.onload = () => resolve(typeof window.tf !== "undefined");
+        s.onerror = onFail;
+        document.head.appendChild(s);
+      };
+      loadScript("./vendor/tf.min.js", () => {
+        loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js", () => resolve(false));
+      });
+    });
+  </script>
+  <script src="./i18n.js"></script>
+  <script src="./dsp.js"></script>
+  <script src="./referral.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

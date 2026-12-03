@@ -284,6 +284,11 @@
   }
 
   function updateNetworkStatus() {
+    if (window.NadVayuAndroid) {
+      el.offlineBadge.className = "status-pill pill-offline";
+      el.offlineText.textContent = "Standalone APK • 100% Offline";
+      return;
+    }
     if (navigator.onLine) {
       el.offlineBadge.className = "status-pill pill-online";
       el.offlineText.textContent = "Online • Cache Ready";
@@ -332,6 +337,10 @@
   }
 
   function registerServiceWorker() {
+    if (window.NadVayuAndroid) {
+      // Standalone APK serves all assets locally from embedded APK storage
+      return;
+    }
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
@@ -1161,7 +1170,27 @@
   // ---------------------------------------------------------------------------
   // Local WAV + Acoustic Report Export
   // ---------------------------------------------------------------------------
-  function triggerBlobDownload(blob, filename) {
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = String(reader.result || "");
+        const commaIdx = res.indexOf(",");
+        resolve(commaIdx >= 0 ? res.slice(commaIdx + 1) : res);
+      };
+      reader.onerror = () => reject(new Error("Failed to encode file data."));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function triggerBlobDownload(blob, filename) {
+    if (window.NadVayuAndroid && typeof window.NadVayuAndroid.saveFile === "function") {
+      try {
+        const b64 = await blobToBase64(blob);
+        window.NadVayuAndroid.saveFile(filename, blob.type || "application/octet-stream", b64);
+        return;
+      } catch (_) {}
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -1318,7 +1347,22 @@
       const pngFile = new File([packet.pngBlob], packet.pngFilename, { type: "image/png" });
       const wavFile = new File([packet.wavBlob], packet.wavFilename, { type: "audio/wav" });
 
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [pngFile, wavFile] })) {
+      if (window.NadVayuAndroid && typeof window.NadVayuAndroid.shareFiles === "function") {
+        const [pngB64, wavB64] = await Promise.all([
+          blobToBase64(packet.pngBlob),
+          blobToBase64(packet.wavBlob),
+        ]);
+        const payloadJson = JSON.stringify([
+          { filename: packet.pngFilename, mimeType: "image/png", base64: pngB64 },
+          { filename: packet.wavFilename, mimeType: "audio/wav", base64: wavB64 },
+        ]);
+        window.NadVayuAndroid.shareFiles(
+          payloadJson,
+          `Nad-Vayu Acoustic Screening (${packet.metadata.screeningId})`,
+          `Nad-Vayu respiratory acoustic screening summary (${packet.metadata.zone}) with attached .wav auscultation recording.`
+        );
+        showReferralStatus("Opening Android share sheet with PNG card + .wav audio...");
+      } else if (navigator.share && navigator.canShare && navigator.canShare({ files: [pngFile, wavFile] })) {
         await navigator.share({
           title: `Nad-Vayu Acoustic Screening (${packet.metadata.screeningId})`,
           text: `Nad-Vayu respiratory acoustic screening summary (${packet.metadata.zone}) with attached .wav auscultation recording.`,
