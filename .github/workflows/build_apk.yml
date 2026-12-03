@@ -68,8 +68,8 @@ jobs:
       - name: Publish APK to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: Nad-Vayu v1.0.0 (100% Offline Android APK)
+          tag_name: v1.0.1
+          name: Nad-Vayu v1.0.1 (100% Offline Android APK)
           body: |
             100% standalone offline Android `.apk` for **Nad-Vayu** (no Vercel or external server required).
             - Bundled local HTML5/DSP/Referral/QR engine inside the APK (`WebViewAssetLoader`)

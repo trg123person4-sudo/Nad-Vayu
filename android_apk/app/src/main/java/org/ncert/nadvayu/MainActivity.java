@@ -48,7 +48,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_RECORD_AUDIO = 1001;
     private static final int REQ_LOCATION = 1002;
     private static final String LOCAL_HOST = "appassets.androidplatform.net";
-    private static final String ENTRY_URL = "https://" + LOCAL_HOST + "/assets/index.html";
+    private static final String ENTRY_URL = "https://" + LOCAL_HOST + "/assets/www/index.html";
 
     private WebView webView;
     private PermissionRequest pendingAudioPermission;
