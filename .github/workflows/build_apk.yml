@@ -26,6 +26,7 @@ jobs:
         run: |
           if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null || true
           fi
 
       - name: Sync latest mobile_app assets into APK www folder
@@ -44,7 +45,14 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Standalone Offline APK
-        run: gradle -p android_apk assembleDebug --no-daemon
+        run: |
+          set -o pipefail
+          if ! gradle -p android_apk assembleDebug --no-daemon --stacktrace 2>&1 | tee gradle_build.log; then
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 100 gradle_build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Rename output APK
         run: |

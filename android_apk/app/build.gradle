@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace 'org.ncert.nadvayu'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "org.ncert.nadvayu"
